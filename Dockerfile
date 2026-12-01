@@ -29,7 +29,7 @@ RUN set -eux; \
     libzip-dev=1.11.4-r2 \
     linux-headers=7.0.0-r1 \
     openldap-dev=2.6.15-r0 \
-    openssl-dev=3.5.9-r1 \
+    openssl-dev=3.5.9-r2 \
     pcre-dev=8.45-r4 \
     tidyhtml-dev=5.8.0-r5 \
     yaml-dev=0.2.5-r2 \
