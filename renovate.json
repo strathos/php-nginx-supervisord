@@ -78,6 +78,20 @@
       "rebaseWhen": "behind-base-branch"
     },
     {
+      "description": "List each Alpine package or PHP image change in the commit body.",
+      "matchJsonata": [
+        "groupSlug = 'alpine'"
+      ],
+      "groupSingleUpdates": true,
+      "group": {
+        "commitMessageAction": "upgrade",
+        "commitMessageTopic": "Alpine packages",
+        "commitMessageExtra": "",
+        "commitMessageLowerCase": "never",
+        "commitBody": "{{#each upgrades}}- {{{depName}}}: {{{displayFrom}}} -> {{{displayTo}}}\n{{/each}}"
+      }
+    },
+    {
       "matchDatasources": [
         "custom.pecl-prerelease"
       ],
