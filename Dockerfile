@@ -1,8 +1,8 @@
 # from https://www.drupal.org/docs/8/system-requirements/drupal-8-php-requirements
 FROM php:8.5.13-fpm-alpine3.24@sha256:51414d5291758fe27f58a64c7e8a078465d32cc7dcef7bda803f5b36019802e0 AS php-base
 
-# Compile extensions separately so build tools and PECL artifacts stay out of runtime.
-FROM php-base AS extensions
+# CI can check both dependency stages without compiling extensions.
+FROM php-base AS build-deps
 
 RUN set -eux; \
   apk add --no-cache --virtual .build-deps \
@@ -32,9 +32,11 @@ RUN set -eux; \
     openssl-dev=3.5.10-r0 \
     pcre-dev=8.45-r4 \
     tidyhtml-dev=5.8.0-r5 \
-    yaml-dev=0.2.5-r2 \
-  ; \
-  \
+    yaml-dev=0.2.5-r2
+
+FROM build-deps AS extensions
+
+RUN set -eux; \
   docker-php-ext-configure gd \
     --with-webp \
     --with-freetype \
@@ -108,7 +110,7 @@ RUN set -eux; \
   ; \
   mv /usr/local/etc/php/conf.d/docker-php-ext-event.ini /usr/local/etc/php/conf.d/z-docker-php-ext-event.ini
 
-FROM php-base AS runtime
+FROM php-base AS runtime-deps
 
 RUN set -eux; \
   apk add --update --no-cache \
@@ -148,6 +150,8 @@ RUN set -eux; \
     supervisor=4.3.0-r1 \
     tidyhtml-libs=5.8.0-r5 \
     yaml=0.2.5-r2
+
+FROM runtime-deps AS runtime
 
 # Only compiled modules and their ini files cross the stage boundary.
 COPY --from=extensions /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
