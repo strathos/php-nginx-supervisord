@@ -71,10 +71,23 @@ GitHub Actions. PHP extension updates use PECL's release endpoints, with
 prerelease exceptions configured where needed for compatibility. Alpine package
 updates are grouped so runtime and development packages can advance together.
 
-Builds run on pull requests, pushes to main, and manual dispatch. Only main
-pushes and manual builds publish the image. Pull requests build amd64 only and
-skip QEMU setup. Pushes to main and manual builds build and publish both amd64
-and arm64. Local ACT runs use the host platform.
+Pull requests to main, image-related pushes to main and manual runs build and
+test on native amd64 and arm64 runners. Each build checks both Alpine package
+lists against the current repositories, validates PHP extensions, Nginx,
+PHP-FPM and Composer, then checks HTTP health and PHP execution.
+
+Only pushes and manual runs on main publish the tested images to Docker Hub.
+The multi-platform tags are `latest` and `sha-<seven-character commit ID>`.
+The individual images use the same commit tag with `-amd64` or `-arm64` appended.
+
+Run the amd64 checks locally without publishing or using the GitHub cache:
+
+```sh
+act pull_request -j build --matrix arch:amd64 -P ubuntu-26.04=catthehacker/ubuntu:act-26.04
+```
+
+For arm64, use `--matrix arch:arm64` and map `ubuntu-26.04-arm` to the runner
+image. Cross-architecture builds require local emulation.
 
 Allowed PHP, Alpine, and Composer versions are defined in `renovate.json` and
 the Dockerfile. Some upgrade paths are restricted for compatibility; versions

@@ -1,0 +1,132 @@
+name: Build, test and publish
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - README.md
+      - renovate.json
+      - .editorconfig
+      - .gitignore
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: strathos/php-nginx-supervisord
+
+jobs:
+  build:
+    name: Build and test (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-26.04-arm' || 'ubuntu-26.04' }}
+    outputs:
+      publish: ${{ steps.upload.outputs.artifact-id != '' }}
+    env:
+      TEST_IMAGE: php-nginx-test:${{ matrix.arch }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Build image and verify PHP extensions
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          pull: true
+          tags: ${{ env.TEST_IMAGE }}
+          outputs: type=docker,dest=${{ runner.temp }}/${{ matrix.arch }}.tar
+          cache-from: ${{ env.ACT != 'true' && format('type=gha,scope={0}', matrix.arch) || '' }}
+          cache-to: ${{ env.ACT != 'true' && format('type=gha,scope={0},mode=max', matrix.arch) || '' }}
+          # Check pinned packages against the current Alpine repositories.
+          no-cache-filters: |
+            build-deps
+            runtime-deps
+
+      - name: Load image for testing
+        run: docker load --input "${{ runner.temp }}/${{ matrix.arch }}.tar"
+
+      - name: Validate Nginx configuration
+        run: docker run --rm "$TEST_IMAGE" nginx -t
+
+      - name: Validate PHP-FPM configuration
+        run: docker run --rm "$TEST_IMAGE" php-fpm -t
+
+      - name: Verify Composer
+        run: docker run --rm "$TEST_IMAGE" composer --version
+
+      - name: Test container startup, health and PHP over HTTP
+        run: |
+          container=$(docker run -d -p 127.0.0.1::8080 "$TEST_IMAGE")
+          trap 'docker logs --tail 100 "$container"; docker rm -f "$container"' EXIT
+          docker exec "$container" mkdir -p /var/www/html/web
+          docker cp .github/smoke.php "$container:/var/www/html/web/index.php"
+          url="http://$(docker port "$container" 8080/tcp)"
+          # Docker can reset connections while Supervisor starts Nginx.
+          for attempt in {1..15}; do
+            echo "Checking HTTP health (attempt $attempt)"
+            http_status=$(curl -s --max-time 3 -o /dev/null -w '%{http_code}' "$url/.healthz") && break
+            sleep 1
+          done
+          test "$http_status" = 204
+          response=$(curl -fsS --retry 5 --retry-delay 1 --max-time 5 "$url/index.php")
+          test "$response" = fpm-fcgi
+
+      - name: Save tested image for publishing
+        id: upload
+        if: env.ACT != 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: image-${{ matrix.arch }}
+          path: ${{ runner.temp }}/${{ matrix.arch }}.tar
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  publish:
+    name: Publish multi-platform image
+    needs: build
+    if: github.ref == 'refs/heads/main' && needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Download tested images
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: image-*
+          merge-multiple: true
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Publish tested images and multi-platform tags
+        run: |
+          tag="sha-${GITHUB_SHA:0:7}"
+          for arch in amd64 arm64; do
+            docker load --input "$arch.tar"
+            docker tag "php-nginx-test:$arch" "$IMAGE:$tag-$arch"
+            docker push "$IMAGE:$tag-$arch"
+          done
+          docker buildx imagetools create \
+            --tag "$IMAGE:$tag" --tag "$IMAGE:latest" \
+            "$IMAGE:$tag-amd64" "$IMAGE:$tag-arm64"
