@@ -1,5 +1,5 @@
 # from https://www.drupal.org/docs/8/system-requirements/drupal-8-php-requirements
-FROM php:8.5.13-fpm-alpine3.24@sha256:51414d5291758fe27f58a64c7e8a078465d32cc7dcef7bda803f5b36019802e0 AS php-base
+FROM php:8.5.14-fpm-alpine3.24@sha256:20396ec234895249d3d30801b2a408e20afc417e0189c4c3f68d45e376397d2a AS php-base
 
 # CI can check both dependency stages without compiling extensions.
 FROM php-base AS build-deps
