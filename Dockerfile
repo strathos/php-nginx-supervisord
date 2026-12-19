@@ -16,7 +16,7 @@ RUN set -eux; \
     imagemagick-dev~7.1.2 \
     imap-dev=2007f-r16 \
     jpeg-dev=9f-r0 \
-    krb5-dev=1.22.4-r0 \
+    krb5-dev=1.22.5-r0 \
     libevent-dev=2.1.13-r0 \
     libgcrypt-dev=1.12.2-r0 \
     libjpeg-turbo-dev=3.1.3-r0 \
