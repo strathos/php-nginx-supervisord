@@ -11,6 +11,7 @@
       "managerFilePatterns": ["/^packages\\/(amd64|arm64)\\/(build|runtime)\\.lock$/"],
       "matchStrings": ["(?:^|\\n)(?<depName>[a-z0-9+_.-]+)=(?<currentValue>[^\\s]+)"],
       "datasourceTemplate": "apk",
+      "depTypeTemplate": "{{replace '^packages/' '' packageFileDir}}",
       "versioningTemplate": "apk"
     },
     {
@@ -60,6 +61,7 @@
     {
       "matchDatasources": ["apk"],
       "groupName": "Alpine packages",
+      "commitMessageSuffix": "({{#each depTypes}}{{{this}}}{{#unless @last}}, {{/unless}}{{/each}})",
       "separateMajorMinor": false,
       "separateMinorPatch": false,
       "rebaseWhen": "behind-base-branch"
