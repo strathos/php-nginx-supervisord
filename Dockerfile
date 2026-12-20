@@ -1,38 +1,14 @@
-# from https://www.drupal.org/docs/8/system-requirements/drupal-8-php-requirements
+# The pinned PHP image selects the stable Alpine branch for both architectures.
 FROM php:8.5.14-fpm-alpine3.24@sha256:b572e5f3b5aed06301919cdff705f1ce8e26a2f80cba4ae2533b9a81829cfdd0 AS php-base
 
-# CI can check both dependency stages without compiling extensions.
+# Refresh inherited packages for both the extension builder and runtime.
+RUN apk upgrade --no-cache
+
 FROM php-base AS build-deps
 
-RUN set -eux; \
-  apk add --no-cache --virtual .build-deps \
-    autoconf=2.73-r0 \
-    cmake=4.2.3-r0 \
-    build-base=0.5-r4 \
-    bzip2-dev=1.0.8-r6 \
-    freetype-dev=2.14.3-r0 \
-    gmp-dev=6.3.0-r4 \
-    icu-dev=78.1-r0 \
-    imagemagick-dev~7.1.2 \
-    imap-dev=2007f-r16 \
-    jpeg-dev=9f-r0 \
-    krb5-dev=1.22.4-r0 \
-    libevent-dev=2.1.13-r0 \
-    libgcrypt-dev=1.12.2-r0 \
-    libjpeg-turbo-dev=3.1.3-r0 \
-    libmemcached-dev=1.1.4-r1 \
-    libmcrypt-dev=2.5.8-r11 \
-    libpng-dev=1.6.59-r0 \
-    libtool=2.6.0-r1 \
-    libwebp-dev=1.6.0-r0 \
-    libxslt-dev=1.1.43-r4 \
-    libzip-dev=1.11.4-r2 \
-    linux-headers=7.0.0-r1 \
-    openldap-dev=2.6.15-r0 \
-    openssl-dev=3.5.10-r0 \
-    pcre-dev=8.45-r4 \
-    tidyhtml-dev=5.8.0-r5 \
-    yaml-dev=0.2.5-r2
+ARG TARGETARCH
+RUN --mount=type=bind,source=packages/${TARGETARCH}/build.lock,target=/tmp/packages.lock \
+  xargs -r apk add --no-cache --virtual .build-deps < /tmp/packages.lock
 
 FROM build-deps AS extensions
 
@@ -112,44 +88,9 @@ RUN set -eux; \
 
 FROM php-base AS runtime-deps
 
-RUN set -eux; \
-  apk add --update --no-cache \
-    bash=5.3.9-r1 \
-    c-client=2007f-r16 \
-    fcgi=2.4.6-r0 \
-    findutils=4.10.0-r1 \
-    freetype=2.14.3-r0 \
-    ghostscript=10.08.0-r0 \
-    git=2.54.1-r0 \
-    gmp=6.3.0-r4 \
-    icu-libs=78.1-r0 \
-    imagemagick~7.1.2 \
-    jpegoptim=1.5.6-r0 \
-    less=702-r0 \
-    libbz2=1.0.8-r6 \
-    libevent=2.1.13-r0 \
-    libjpeg-turbo=3.1.3-r0 \
-    libjpeg-turbo-utils=3.1.3-r0 \
-    libldap=2.6.15-r0 \
-    libltdl=2.6.0-r1 \
-    libmemcached-libs=1.1.4-r1 \
-    libmcrypt=2.5.8-r11 \
-    libpng=1.6.59-r0 \
-    libuuid=2.42.3-r1 \
-    libwebp=1.6.0-r0 \
-    libxml2=2.13.9-r5 \
-    libxslt=1.1.43-r4 \
-    libzip=1.11.4-r2 \
-    mysql-client=11.8.10-r0 \
-    nginx=1.30.9-r0 \
-    patch=2.8.1-r0 \
-    pngquant=3.0.3-r0 \
-    rsync=3.5.2-r1 \
-    shadow=4.20.4-r0 \
-    su-exec=0.3-r0 \
-    supervisor=4.3.0-r1 \
-    tidyhtml-libs=5.8.0-r5 \
-    yaml=0.2.5-r2
+ARG TARGETARCH
+RUN --mount=type=bind,source=packages/${TARGETARCH}/runtime.lock,target=/tmp/packages.lock \
+  xargs -r apk add --no-cache < /tmp/packages.lock
 
 FROM runtime-deps AS runtime
 

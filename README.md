@@ -49,27 +49,29 @@ services:
 ## Image build
 
 The `extensions` stage compiles PHP extensions. The final `runtime` stage starts
-from the same pinned PHP base and installs the pinned runtime packages, then
+from the same pinned PHP base and installs the runtime packages, then
 copies only extension binaries and their ini files from the builder. Compilers,
 development headers, and PECL build artifacts stay in the builder. Runtime tools
 such as Git, Composer, and image utilities remain available.
 
 The runtime stage checks that all required extensions load, so a missing shared
 library fails the build on either target architecture. When adding an
-extension, add its runtime libraries to the pinned runtime package list and
+extension, add its runtime libraries to the runtime package list and
 include the module in the loading check.
 
 ## Dependency updates
 
 The Dockerfile pins the PHP and Composer images by version and multi-platform
-digest, every explicitly installed Alpine package (including build
-dependencies), and every PECL extension. Bundled PHP extensions use the sources
-in the pinned PHP image. Imagick is installed from a pinned PECL release.
+digest and pins PECL releases. Renovate tracks those inputs and GitHub Actions.
 
-`renovate.json` tracks container images, Alpine packages, PHP extensions, and
-GitHub Actions. PHP extension updates use PECL's release endpoints, with
-prerelease exceptions configured where needed for compatibility. Alpine package
-updates are grouped so runtime and development packages can advance together.
+BuildKit selects `packages/<TARGETARCH>/build.lock` and `runtime.lock`.
+Each line pins one direct dependency as `name=version-rN`. Keep package names
+in sync across both architectures. Renovate checks the x86_64 and aarch64
+indexes separately and groups APK updates in one PR. Versions can differ.
+
+If Alpine retires a pin, builds fail until the affected lock files are updated.
+Refresh the Renovate PR and verify both builds. Transitive dependencies are
+resolved by APK. Use the published image digest to retrieve an exact build.
 
 Pull requests to main, image-related pushes to main and manual runs build and
 test on native amd64 and arm64 runners. Each build checks both Alpine package
@@ -94,6 +96,5 @@ the Dockerfile. Some upgrade paths are restricted for compatibility; versions
 outside those limits require updating the configuration before Renovate can
 propose them.
 
-When upgrading Alpine, update the PHP image tag and the APK registry branch in
-`renovate.json` together, refresh the package pins, and verify builds on all
-supported architectures.
+When upgrading Alpine, update the PHP image tag, its allowed tag pattern and
+both APK registry branches in `renovate.json`, then refresh all four locks.

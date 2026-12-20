@@ -8,6 +8,13 @@
   "customManagers": [
     {
       "customType": "regex",
+      "managerFilePatterns": ["/^packages\\/(amd64|arm64)\\/(build|runtime)\\.lock$/"],
+      "matchStrings": ["(?:^|\\n)(?<depName>[a-z0-9+_.-]+)=(?<currentValue>[^\\s]+)"],
+      "datasourceTemplate": "apk",
+      "versioningTemplate": "apk"
+    },
+    {
+      "customType": "regex",
       "managerFilePatterns": [
         "/^Dockerfile$/"
       ],
@@ -41,6 +48,23 @@
   },
   "packageRules": [
     {
+      "matchDatasources": ["apk"],
+      "matchFileNames": ["packages/amd64/*.lock"],
+      "registryUrls": ["https://dl-cdn.alpinelinux.org/alpine?branch=v3.24&components=main,community&arch=x86_64"]
+    },
+    {
+      "matchDatasources": ["apk"],
+      "matchFileNames": ["packages/arm64/*.lock"],
+      "registryUrls": ["https://dl-cdn.alpinelinux.org/alpine?branch=v3.24&components=main,community&arch=aarch64"]
+    },
+    {
+      "matchDatasources": ["apk"],
+      "groupName": "Alpine packages",
+      "separateMajorMinor": false,
+      "separateMinorPatch": false,
+      "rebaseWhen": "behind-base-branch"
+    },
+    {
       "description": "Keep GitHub Actions updates together in one PR.",
       "matchManagers": [
         "github-actions"
@@ -49,47 +73,10 @@
       "separateMajorMinor": false
     },
     {
-      "description": "Use the Alpine package registry matching the PHP base image release.",
-      "matchDatasources": [
-        "apk"
-      ],
-      "registryUrls": [
-        "https://dl-cdn.alpinelinux.org/alpine?branch=v3.24&components=main,community&arch=x86_64"
-      ],
-      "groupName": "Alpine",
-      "groupSlug": "alpine",
-      "separateMajorMinor": false,
-      "separateMinorPatch": false,
-      "rebaseWhen": "behind-base-branch"
-    },
-    {
-      "description": "Group the PHP Alpine base image with APK updates; change the PHP tag and APK registry branch together when upgrading Alpine.",
-      "matchDatasources": [
-        "docker"
-      ],
-      "matchPackageNames": [
-        "php"
-      ],
-      "allowedVersions": "/^8\\.5\\.\\d+-fpm-alpine3\\.24$/",
-      "groupName": "Alpine",
-      "groupSlug": "alpine",
-      "separateMajorMinor": false,
-      "separateMinorPatch": false,
-      "rebaseWhen": "behind-base-branch"
-    },
-    {
-      "description": "List each Alpine package or PHP image change in the commit body.",
-      "matchJsonata": [
-        "groupSlug = 'alpine'"
-      ],
-      "groupSingleUpdates": true,
-      "group": {
-        "commitMessageAction": "upgrade",
-        "commitMessageTopic": "Alpine packages",
-        "commitMessageExtra": "",
-        "commitMessageLowerCase": "never",
-        "commitBody": "{{#each upgrades}}- {{{depName}}}: {{{displayFrom}}} -> {{{displayTo}}}\n{{/each}}"
-      }
+      "description": "Keep PHP on the selected FPM and Alpine release branches.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["php"],
+      "allowedVersions": "/^8\\.5\\.\\d+-fpm-alpine3\\.24$/"
     },
     {
       "matchDatasources": [

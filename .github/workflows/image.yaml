@@ -40,6 +40,19 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check exact APK pins and matching package names
+        run: |
+          for file in packages/{amd64,arm64}/{build,runtime}.lock; do
+            test -s "$file"
+            if grep -nEv '^[a-z0-9+_.-]+=[a-zA-Z0-9+_.-]+-r[0-9]+$' "$file"; then
+              exit 1
+            fi
+          done
+          for stage in build runtime; do
+            diff -u <(cut -d= -f1 "packages/amd64/$stage.lock" | sort) \
+                    <(cut -d= -f1 "packages/arm64/$stage.lock" | sort)
+          done
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
@@ -53,8 +66,9 @@ jobs:
           outputs: type=docker,dest=${{ runner.temp }}/${{ matrix.arch }}.tar
           cache-from: ${{ env.ACT != 'true' && format('type=gha,scope={0}', matrix.arch) || '' }}
           cache-to: ${{ env.ACT != 'true' && format('type=gha,scope={0},mode=max', matrix.arch) || '' }}
-          # Check pinned packages against the current Alpine repositories.
+          # Refresh inherited packages and check exact pins on each architecture.
           no-cache-filters: |
+            php-base
             build-deps
             runtime-deps
 
