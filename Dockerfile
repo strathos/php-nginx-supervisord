@@ -39,7 +39,7 @@ RUN set -eux; \
   ; \
   \
   for extension in \
-    apcu-5.1.28 \
+    apcu-5.2.0 \
     ast-1.1.4 \
     ds-2.0.0 \
     event-4.0.2 \
