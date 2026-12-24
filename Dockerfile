@@ -49,7 +49,7 @@ RUN set -eux; \
     memcached-3.4.0 \
     oauth-2.0.10 \
     pcov-1.0.12 \
-    redis-6.3.0 \
+    redis-6.4.0 \
     uploadprogress-2.0.2 \
     uuid-1.3.0 \
     yaml-2.3.0 \
